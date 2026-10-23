@@ -121,6 +121,10 @@ fn postable(head: &str, post_title: &str, body: &str, point: &str) -> bool {
         && length(head, body, point) >= crate::post::TEXT_MIN
 }
 
+fn explained(reason: &str) -> bool {
+    !reason.trim().is_empty()
+}
+
 fn reused(kept: Option<&str>, fresh: String, japanese: bool) -> String {
     match kept.map(str::trim).filter(|title| !title.is_empty()) {
         Some(kept) => kept.to_string(),
@@ -271,6 +275,13 @@ pub async fn judge(
     if verdict.pass && !postable(&head, &post_title, &post_body, &post_point) {
         return Err(anyhow!(
             "通す判定なのに投稿文が作れていません: {}",
+            truncate(&answer)
+        ));
+    }
+
+    if !verdict.pass && !explained(&verdict.reason) {
+        return Err(anyhow!(
+            "落とす判定なのに理由がありません: {}",
             truncate(&answer)
         ));
     }
@@ -508,6 +519,14 @@ mod tests {
     #[test]
     fn composes_with_blank_line_before_point() {
         assert_eq!(compose("題名", "要約", "要点"), "題名\n要約\n\n要点");
+    }
+
+    /// 落とす理由は、空白だけのものを書かれていないものとして扱うこと
+    #[test]
+    fn asks_for_a_reason_to_drop() {
+        assert!(explained("出来事を伝えるだけの記事のため落とします。"));
+        assert!(!explained(""));
+        assert!(!explained("  \n 　"));
     }
 
     /// 言い回しが違っても、同じことを言っている2行と3行は重なりが大きく出ること
